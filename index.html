@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Controle de Estacionamento Mensal</title>
+  <style>
+    body {
+      font-family: "Segoe UI", sans-serif;
+      background-color: #f2f5fa;
+      margin: 0;
+      padding: 0;
+    }
+    header {
+      background-color: #004aad;
+      color: white;
+      text-align: center;
+      padding: 15px 0;
+      font-size: 1.6em;
+      letter-spacing: 1px;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 30px auto;
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+      padding: 20px 30px;
+    }
+    h2 {
+      color: #004aad;
+      border-bottom: 2px solid #004aad;
+      padding-bottom: 5px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    th, td {
+      padding: 10px;
+      border: 1px solid #ccc;
+      text-align: center;
+    }
+    th {
+      background-color: #004aad;
+      color: white;
+    }
+    input, select {
+      width: 100%;
+      border: none;
+      background: transparent;
+      text-align: center;
+    }
+    input:focus, select:focus {
+      outline: none;
+      background-color: #e7f1ff;
+    }
+    button {
+      margin-top: 10px;
+      padding: 8px 14px;
+      border: none;
+      border-radius: 5px;
+      background-color: #004aad;
+      color: white;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:hover {
+      background-color: #00357a;
+    }
+    .resumo {
+      background-color: #f0f6ff;
+      border: 1px solid #c5dafd;
+      border-radius: 6px;
+      padding: 10px;
+      margin-top: 15px;
+      text-align: center;
+      font-weight: bold;
+    }
+    .limpar {
+      background-color: #b02a37;
+    }
+    .limpar:hover {
+      background-color: #7a1c25;
+    }
+  </style>
+</head>
+<body>
+
+  <header>Controle de Estacionamento Mensal</header>
+
+  <div class="container" id="container"></div>
+
+  <div style="text-align:center; margin:30px;">
+    <button class="limpar" onclick="limparTudo()">🧹 Limpar Todos os Dados</button>
+  </div>
+
+  <script>
+    // Agora com 4 mensalidades
+    const planos = [50, 100, 120, 150];
+
+    function criarTabela(valor) {
+      return `
+        <div class="tabela-container">
+          <h2>Mensalidade R$${valor}</h2>
+          <table id="tabela${valor}">
+            <thead>
+              <tr>
+                <th>Vaga</th>
+                <th>Placa</th>
+                <th>Proprietário</th>
+                <th>Tipo</th>
+                <th>Valor (R$)</th>
+                <th>Mês Referência</th>
+                <th>Situação</th>
+                <th>Observações</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <button onclick="adicionarLinha(${valor})">➕ Adicionar Linha</button>
+          <div class="resumo" id="resumo${valor}">
+            Total Pago: R$0 | Em Aberto: R$0
+          </div>
+        </div>
+      `;
+    }
+
+    // Monta todas as tabelas
+    document.getElementById("container").innerHTML = planos.map(criarTabela).join("");
+
+    function adicionarLinha(valor, dados = {}) {
+      const tabela = document.getElementById(`tabela${valor}`).getElementsByTagName("tbody")[0];
+      const linha = tabela.insertRow();
+
+      linha.innerHTML = `
+        <td><input value="${dados.vaga || ""}" placeholder="Vaga"></td>
+        <td><input value="${dados.placa || ""}" placeholder="Placa"></td>
+        <td><input value="${dados.proprietario || ""}" placeholder="Proprietário"></td>
+        <td>
+          <select>
+            <option ${dados.tipo === "Mensalista" ? "selected" : ""}>Mensalista</option>
+            <option ${dados.tipo === "Rotativo" ? "selected" : ""}>Rotativo</option>
+          </select>
+        </td>
+        <td><input type="number" value="${valor}" readonly></td>
+        <td><input value="${dados.mes || ""}" placeholder="Out/2025"></td>
+        <td>
+          <select onchange="salvarDados()">
+            <option ${dados.situacao === "Em aberto" ? "selected" : ""}>Em aberto</option>
+            <option ${dados.situacao === "Pago" ? "selected" : ""}>Pago</option>
+          </select>
+        </td>
+        <td><input value="${dados.obs || ""}" placeholder="Observações"></td>
+        <td><button onclick="removerLinha(this, ${valor})">🗑️</button></td>
+      `;
+
+      Array.from(linha.querySelectorAll("input, select")).forEach(input => {
+        input.addEventListener("change", salvarDados);
+      });
+
+      salvarDados();
+    }
+
+    function removerLinha(botao, valor) {
+      botao.closest("tr").remove();
+      salvarDados();
+    }
+
+    function salvarDados() {
+      const dados = {};
+      planos.forEach(valor => {
+        const linhas = document.querySelectorAll(`#tabela${valor} tbody tr`);
+        dados[valor] = [];
+        linhas.forEach(linha => {
+          const campos = linha.querySelectorAll("input, select");
+          dados[valor].push({
+            vaga: campos[0].value,
+            placa: campos[1].value,
+            proprietario: campos[2].value,
+            tipo: campos[3].value,
+            mes: campos[5].value,
+            situacao: campos[6].value,
+            obs: campos[7].value
+          });
+        });
+      });
+      localStorage.setItem("estacionamento", JSON.stringify(dados));
+      atualizarResumo();
+    }
+
+    function carregarDados() {
+      const dadosSalvos = JSON.parse(localStorage.getItem("estacionamento") || "{}");
+      planos.forEach(valor => {
+        if (dadosSalvos[valor]) {
+          dadosSalvos[valor].forEach(d => adicionarLinha(valor, d));
+        } else {
+          for (let i = 0; i < 5; i++) adicionarLinha(valor);
+        }
+      });
+      atualizarResumo();
+    }
+
+    function atualizarResumo() {
+      planos.forEach(valor => {
+        const linhas = document.querySelectorAll(`#tabela${valor} tbody tr`);
+        let totalPago = 0, totalAberto = 0;
+        linhas.forEach(linha => {
+          const situacao = linha.querySelectorAll("select")[1]?.value;
+          if (situacao === "Pago") totalPago += valor;
+          else totalAberto += valor;
+        });
+        document.getElementById(`resumo${valor}`).innerText =
+          `Total Pago: R$${totalPago} | Em Aberto: R$${totalAberto}`;
+      });
+    }
+
+    function limparTudo() {
+      if (confirm("Tem certeza que deseja apagar todos os dados?")) {
+        localStorage.removeItem("estacionamento");
+        location.reload();
+      }
+    }
+
+    carregarDados();
+  </script>
+
+</body>
+</html>
